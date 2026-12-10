@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, PackageCheck } from "lucide-react";
+import { Bell, MessageSquareWarning, PackageCheck } from "lucide-react";
 import { markAllNotificationsRead } from "@/app/account/notifications/actions";
 import type { Notification } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
-const ICONS = { back_in_stock: PackageCheck } as const;
+const ICONS = { back_in_stock: PackageCheck, complaint: MessageSquareWarning } as const;
 
 /**
  * Opening the list marks everything read (the bell clears), but the items

@@ -44,6 +44,9 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         <Link href="/admin/payouts" className="text-secondary-foreground hover:text-foreground">
           โอนเงินให้ร้าน
         </Link>
+        <Link href="/admin/complaints" className="text-secondary-foreground hover:text-foreground">
+          เรื่องร้องเรียน
+        </Link>
         <Link href="/admin/settings" className="text-secondary-foreground hover:text-foreground">
           ตั้งค่า
         </Link>

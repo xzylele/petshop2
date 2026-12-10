@@ -126,7 +126,12 @@ async function OrderList() {
                 <p className="text-sm text-muted-foreground">
                   สั่งเมื่อ {formatThaiDate(order.created_at, true)}
                 </p>
-                <p className="text-xs text-muted-foreground">เลขที่ {order.id.slice(0, 8).toUpperCase()}</p>
+                <p className="text-xs text-muted-foreground">
+                  เลขที่ {order.id.slice(0, 8).toUpperCase()} ·{" "}
+                  <Link href={`/account/complaints/new?order=${order.id}`} className="underline hover:text-foreground">
+                    แจ้งปัญหาคำสั่งซื้อนี้
+                  </Link>
+                </p>
               </div>
               <div className="text-right">
                 <Badge variant={expired ? "outline" : status.variant}>

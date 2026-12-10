@@ -44,6 +44,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   {l.label}
                 </Link>
               ))}
+              <Link href="/account/complaints/new" className="hover:text-foreground hover:underline">
+                แจ้งปัญหา
+              </Link>
             </nav>
           </div>
         </footer>
