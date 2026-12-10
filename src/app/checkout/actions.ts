@@ -4,13 +4,17 @@ import { redirect } from "next/navigation";
 import { getPaymentSettings } from "@/lib/payments/settings";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { discountError } from "@/lib/discounts";
 import { MAX_ADDRESSES } from "@/lib/validations/account";
 import { checkoutSchema } from "@/lib/validations/checkout";
+import { typedCode } from "@/lib/validations/discount";
 
 export type CheckoutResult = { ok: false; error: string };
 
 /** Database error messages (from place_order) shown to the customer in Thai. */
 function explain(message: string): string {
+  const discount = discountError(message);
+  if (discount) return discount;
   if (message.startsWith("out of stock")) return "สินค้าบางรายการหมดแล้ว กรุณาปรับตะกร้า";
   if (message.includes("product not available")) return "สินค้าบางรายการไม่มีขายแล้ว กรุณาลบออกจากตะกร้า";
   if (message.includes("option not available")) return "ตัวเลือกสินค้าบางรายการไม่มีแล้ว กรุณาลบออกจากตะกร้าแล้วเลือกใหม่";
@@ -92,6 +96,8 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
     p_address: data.address ?? null,
     p_visit_date: data.visitDate ?? null,
     p_payment_method: "promptpay",
+    // Only when one was typed, so plain checkouts don't depend on the newer function signature
+    ...(data.discountCode ? { p_discount_code: data.discountCode } : {}),
   });
   if (placeError || typeof checkoutId !== "string") {
     return { ok: false, error: explain(placeError?.message ?? "") };
@@ -116,4 +122,37 @@ export async function cancelPendingOrder(checkoutId: string) {
   const supabase = await createClient();
   // release_checkout checks ownership itself, and skips anything already paid
   await supabase.rpc("release_checkout", { p_checkout_id: checkoutId });
+}
+
+export type DiscountPreview =
+  | { ok: true; code: string; perShop: { shopId: string; discountSatang: number }[] }
+  | { ok: false; error: string };
+
+/**
+ * What a typed code takes off this cart, per shop. Same rules and prices as
+ * placing the order; the order itself checks again.
+ */
+export async function previewDiscount(code: string, items: unknown): Promise<DiscountPreview> {
+  if (!isSupabaseConfigured) return { ok: false, error: "ยังไม่ได้ตั้งค่า Supabase" };
+  const parsedCode = typedCode.safeParse(code);
+  if (!parsedCode.success) return { ok: false, error: "ไม่พบโค้ดนี้ หรือใช้กับร้านในตะกร้าไม่ได้" };
+  const parsedItems = checkoutSchema.shape.items.safeParse(items);
+  if (!parsedItems.success) return { ok: false, error: "ตะกร้าไม่ถูกต้อง" };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("preview_discount", {
+    p_code: parsedCode.data,
+    p_items: parsedItems.data.map((i) => ({ product_id: i.productId, variant_id: i.variantId ?? null, quantity: i.quantity })),
+  });
+  if (error) {
+    if (error.message.includes("not signed in")) return { ok: false, error: "กรุณาเข้าสู่ระบบก่อนใช้โค้ด" };
+    if (error.code === "PGRST202") return { ok: false, error: "ระบบโค้ดส่วนลดยังไม่พร้อม" };
+    return { ok: false, error: discountError(error.message) ?? "ตรวจโค้ดไม่สำเร็จ ลองใหม่อีกครั้ง" };
+  }
+  const rows = (data ?? []) as { shop_id: string; code: string; discount_satang: number }[];
+  return {
+    ok: true,
+    code: rows[0]?.code ?? parsedCode.data,
+    perShop: rows.map((r) => ({ shopId: r.shop_id, discountSatang: r.discount_satang })),
+  };
 }

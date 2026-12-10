@@ -37,6 +37,8 @@ export const checkoutSchema = z.object({
   contactPhone: thaiPhone.optional(),
   address: addressSchema.optional(),
   saveAddress: z.boolean().optional(),
+  /** Shop discount code typed at checkout; the database checks and applies it */
+  discountCode: z.string().trim().max(20).optional(),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;

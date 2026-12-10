@@ -8,6 +8,7 @@ import { Lock, Plus, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { startCheckout } from "@/app/checkout/actions";
 import { ADDRESS_FIELDS, formatFullAddress } from "@/components/account/address-book";
+import { DiscountCodeField, type AppliedDiscount } from "@/components/shop/discount-code-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,7 @@ export function CheckoutForm({
   );
   const [saveNewAddress, setSaveNewAddress] = useState(true);
   const [pending, startTransition] = useTransition();
+  const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
   // Dates depend on "today", so only compute them in the browser
   const days = useMemo(() => (hydrated ? visitDays() : []), [hydrated]);
 
@@ -92,7 +94,12 @@ export function CheckoutForm({
   // Each shop with supplies charges its own fee; the server recomputes all of it
   const shipping = cartShipping(items);
   const shippingShops = groupByShop(items).filter((g) => g.items.some((i) => i.kind === "supply"));
-  const dueNow = amountDueNow(items) + shipping;
+  const groups = groupByShop(items);
+  const discountLines = (discount?.perShop ?? [])
+    .map((d) => ({ ...d, shopName: groups.find((g) => g.shopId === d.shopId)?.shopName ?? "ร้านค้า" }))
+    .filter((d) => d.discountSatang > 0);
+  const discountTotal = discountLines.reduce((n, d) => n + d.discountSatang, 0);
+  const dueNow = amountDueNow(items) + shipping - discountTotal;
   const pickedSavedAddress =
     selectedAddressId !== "new" ? savedAddresses.find((a) => a.id === selectedAddressId) : undefined;
   const canSaveMore = savedAddresses.length < MAX_ADDRESSES;
@@ -122,6 +129,7 @@ export function CheckoutForm({
         contactPhone,
         address,
         saveAddress: shouldSaveAddress,
+        discountCode: discount?.code,
       });
       // Success redirects to the QR page, so reaching here means it failed
       if (result && !result.ok) toast.error(result.error);
@@ -369,7 +377,17 @@ export function CheckoutForm({
               <span>{g.shippingSatang > 0 ? formatPrice(g.shippingSatang) : "ฟรี"}</span>
             </li>
           ))}
+          {discountLines.map((d) => (
+            <li key={d.shopId} className="flex justify-between gap-3 font-medium text-primary">
+              <span>
+                ส่วนลด {discount?.code}
+                {groups.length > 1 ? ` · ${d.shopName}` : ""}
+              </span>
+              <span>−{formatPrice(d.discountSatang)}</span>
+            </li>
+          ))}
         </ul>
+        <DiscountCodeField items={items} applied={discount} onChange={setDiscount} />
         <div className="h-px bg-border" />
         <div className="flex items-baseline justify-between">
           <span className="font-semibold">ชำระวันนี้</span>

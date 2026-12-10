@@ -20,6 +20,8 @@ type Order = {
   total_satang: number;
   amount_due_satang: number;
   shipping_satang: number;
+  discount_code: string | null;
+  discount_satang: number;
   visit_date: string | null;
   tracking_number: string | null;
   expires_at: string | null;
@@ -47,7 +49,7 @@ async function loadOrders() {
     supabase
       .from("orders")
       .select(
-        "id, checkout_id, status, created_at, total_satang, amount_due_satang, shipping_satang, visit_date, tracking_number, expires_at, slip_submitted_at, slip_note, shops(name, slug), order_items(id, product_id, product_name, variant_name, quantity, unit_price_satang, charge_satang, is_deposit, products(slug))",
+        "id, checkout_id, status, created_at, total_satang, amount_due_satang, shipping_satang, discount_code, discount_satang, visit_date, tracking_number, expires_at, slip_submitted_at, slip_note, shops(name, slug), order_items(id, product_id, product_name, variant_name, quantity, unit_price_satang, charge_satang, is_deposit, products(slug))",
       )
       .order("created_at", { ascending: false })
       .limit(50)
@@ -180,6 +182,12 @@ async function OrderList() {
                 <li className="flex justify-between gap-3 py-2.5 text-muted-foreground">
                   <span>ค่าจัดส่ง</span>
                   <span className="tabular-nums">{formatPrice(order.shipping_satang)}</span>
+                </li>
+              )}
+              {order.discount_satang > 0 && (
+                <li className="flex justify-between gap-3 py-2.5 font-medium text-primary">
+                  <span>ส่วนลด {order.discount_code}</span>
+                  <span className="tabular-nums">−{formatPrice(order.discount_satang)}</span>
                 </li>
               )}
             </ul>

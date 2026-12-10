@@ -54,6 +54,7 @@ async function SellerGate({ children }: { children: React.ReactNode }) {
         <span className="font-heading text-base font-bold text-deep">{shop.name}</span>
         <Link href="/seller/orders" className="text-secondary-foreground hover:text-foreground">คำสั่งซื้อ</Link>
         <Link href="/seller/products" className="text-secondary-foreground hover:text-foreground">สินค้า</Link>
+        <Link href="/seller/discounts" className="text-secondary-foreground hover:text-foreground">โค้ดส่วนลด</Link>
         <Link href="/seller/settings" className="text-secondary-foreground hover:text-foreground">ตั้งค่าร้าน</Link>
         {shop.status === "approved" && (
           <Link href={`/shops/${shop.slug}`} className="ml-auto text-secondary-foreground hover:text-foreground">

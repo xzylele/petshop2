@@ -16,6 +16,8 @@ type Order = {
   paid_at: string | null;
   subtotal_satang: number;
   shipping_satang: number;
+  discount_code: string | null;
+  discount_satang: number;
   total_satang: number;
   amount_due_satang: number;
   payment_method: "promptpay" | "card" | null;
@@ -125,6 +127,9 @@ export async function OrderDetail({ id, isAdmin, productBasePath }: { id: string
             </ul>
             <dl className="mt-2 text-sm">
               {order.shipping_satang > 0 && <Row label="ค่าจัดส่ง">{formatPrice(order.shipping_satang)}</Row>}
+              {order.discount_satang > 0 && (
+                <Row label={`ส่วนลด ${order.discount_code ?? ""} (ร้านออก)`}>−{formatPrice(order.discount_satang)}</Row>
+              )}
               <Row label="ยอดรวมทั้งหมด">{formatPrice(order.total_satang)}</Row>
               <Row label="ชำระออนไลน์">
                 <span className="font-semibold text-deep">{formatPrice(order.amount_due_satang)}</span>
