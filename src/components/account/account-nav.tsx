@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/account", label: "โปรไฟล์และที่อยู่" },
   { href: "/account/orders", label: "คำสั่งซื้อของฉัน" },
+  { href: "/account/notifications", label: "การแจ้งเตือน" },
   { href: "/account/password", label: "ตั้งรหัสผ่าน" },
 ];
 

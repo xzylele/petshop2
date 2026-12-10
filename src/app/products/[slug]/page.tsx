@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { StockAlert } from "@/components/notifications/stock-alert";
 import { AddToCart } from "@/components/shop/add-to-cart";
 import { ProductGallery } from "@/components/shop/product-gallery";
 import { ProductReviews } from "@/components/shop/product-reviews";
@@ -112,6 +113,11 @@ async function ProductDetail({ params }: { params: PageProps<"/products/[slug]">
             }}
             label={product.kind === "pet" ? "จองพร้อมจ่ายมัดจำ" : "ใส่ตะกร้า"}
           />
+          {product.stock <= 0 && (
+            <Suspense fallback={null}>
+              <StockAlert productId={product.id} slug={product.slug} />
+            </Suspense>
+          )}
         </div>
       </div>
 

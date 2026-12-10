@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Settings } from "lucide-react";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { getCurrentUser } from "@/lib/auth";
 import { AccountMenu } from "./account-menu";
 
@@ -26,6 +27,7 @@ export async function AccountArea() {
           ดูแลแพลตฟอร์ม
         </Link>
       )}
+      <NotificationBell />
       <AccountMenu
         email={user.email}
         fullName={user.fullName}
