@@ -52,6 +52,7 @@ async function SellerGate({ children }: { children: React.ReactNode }) {
     <>
       <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-5 py-3 text-sm font-medium">
         <span className="font-heading text-base font-bold text-deep">{shop.name}</span>
+        <Link href="/seller/reports" className="text-secondary-foreground hover:text-foreground">ภาพรวม</Link>
         <Link href="/seller/orders" className="text-secondary-foreground hover:text-foreground">คำสั่งซื้อ</Link>
         <Link href="/seller/products" className="text-secondary-foreground hover:text-foreground">สินค้า</Link>
         <Link href="/seller/discounts" className="text-secondary-foreground hover:text-foreground">โค้ดส่วนลด</Link>

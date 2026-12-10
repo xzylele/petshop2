@@ -26,6 +26,9 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
     <div className="space-y-6">
       <nav className="flex flex-wrap items-center gap-4 rounded-xl border bg-card px-5 py-3 text-sm font-medium">
         <span className="font-heading text-base font-bold text-deep">ดูแลแพลตฟอร์ม</span>
+        <Link href="/admin/reports" className="text-secondary-foreground hover:text-foreground">
+          ภาพรวม
+        </Link>
         <Link href="/admin/payments" className="text-secondary-foreground hover:text-foreground">
           ตรวจสลิป
         </Link>
