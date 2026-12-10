@@ -16,7 +16,7 @@ export type Product = {
   compare_at_satang: number | null;
   stock: number;
   categories: { name: string; slug: string } | null;
-  shops: { id: string; name: string; slug: string; shipping_fee_satang: number } | null;
+  shops: { id: string; name: string; slug: string; shipping_fee_satang: number; province: string | null } | null;
   pet_details: {
     species: string;
     breed: string | null;
@@ -61,7 +61,7 @@ export type CatalogResult = { products: Product[]; schemaMissing: boolean };
 const PRODUCT_FIELDS = `
   id, kind, name, slug, description, price_satang, deposit_satang, compare_at_satang, stock,
   categories ( name, slug ),
-  shops ( id, name, slug, shipping_fee_satang ),
+  shops ( id, name, slug, shipping_fee_satang, province ),
   pet_details ( species, breed, sex, birth_date, vaccinated, has_pedigree ),
   product_images ( storage_path, alt, sort_order ),
   reviews ( rating )
@@ -144,44 +144,6 @@ export async function getCategories(): Promise<Category[]> {
   }
   cacheLife("minutes");
   return data;
-}
-
-export const SORTS = {
-  new: "มาใหม่",
-  rating: "คะแนนรีวิว",
-  "price-asc": "ราคาต่ำ → สูง",
-  "price-desc": "ราคาสูง → ต่ำ",
-} as const;
-export type SortKey = keyof typeof SORTS;
-
-/**
- * Search, category and sort over the cached catalog, in memory.
- * Postgres full-text search doesn't split Thai words, so a substring match
- * works better here; move this into the database once the catalog has
- * thousands of products.
- */
-export function filterProducts(
-  products: Product[],
-  { q, category, sort }: { q?: string; category?: string; sort?: SortKey },
-): Product[] {
-  const needle = q?.trim().toLowerCase();
-  let list = products;
-  if (category) list = list.filter((p) => p.categories?.slug === category);
-  if (needle) {
-    list = list.filter((p) =>
-      [p.name, p.description, p.categories?.name, p.pet_details?.breed, p.pet_details?.species]
-        .filter(Boolean)
-        .some((text) => text!.toLowerCase().includes(needle)),
-    );
-  }
-  if (sort === "rating") {
-    list = [...list].sort(
-      (a, b) => (b.rating_avg ?? 0) - (a.rating_avg ?? 0) || b.review_count - a.review_count,
-    );
-  }
-  if (sort === "price-asc") list = [...list].sort((a, b) => a.price_satang - b.price_satang);
-  if (sort === "price-desc") list = [...list].sort((a, b) => b.price_satang - a.price_satang);
-  return list;
 }
 
 export type Shop = {

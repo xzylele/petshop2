@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { SearchX } from "lucide-react";
-import { CatalogToolbar, catalogHref } from "@/components/shop/catalog-toolbar";
+import { io } from "next/cache";
+import { CatalogToolbar } from "@/components/shop/catalog-toolbar";
 import { HomeHero, HowToReserve } from "@/components/shop/home-hero";
 import { ProductCard } from "@/components/shop/product-card";
 import { SetupNotice } from "@/components/shop/setup-notice";
-import { SORTS, filterProducts, getCategories, getProducts, type ProductKind, type SortKey } from "@/lib/catalog";
+import { getCategories, getProducts, type ProductKind } from "@/lib/catalog";
+import { activeFilterCount, catalogHref, filterOptions, filterProducts, parseCatalogState } from "@/lib/catalog-filters";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 const TITLES: Record<ProductKind, string> = {
@@ -13,23 +15,20 @@ const TITLES: Record<ProductKind, string> = {
   supply: "อาหารและอุปกรณ์",
 };
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
+/** Today, for pet ages. After io(): the time is read per request, not baked into a prerender. */
+async function now() {
+  await io();
+  return Date.now();
+}
 
 async function Catalog({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const params = await searchParams;
-  const kindParam = one(params.kind);
-  const sortParam = one(params.sort);
-  const state = {
-    kind: kindParam === "pet" || kindParam === "supply" ? (kindParam as ProductKind) : undefined,
-    category: one(params.category),
-    q: one(params.q)?.slice(0, 100),
-    sort: sortParam && sortParam in SORTS ? (sortParam as SortKey) : undefined,
-  };
+  const state = parseCatalogState(await searchParams);
 
-  const [{ products, schemaMissing }, categories] = await Promise.all([getProducts(state.kind), getCategories()]);
-  const list = filterProducts(products, state);
+  const [{ products, schemaMissing }, categories, today] = await Promise.all([getProducts(state.kind), getCategories(), now()]);
+  const list = filterProducts(products, state, today);
   const category = categories.find((c) => c.slug === state.category);
-  const browsing = Boolean(state.kind || state.category || state.q || state.sort);
+  const filtered = activeFilterCount(state) > 0;
+  const browsing = Boolean(state.kind || state.category || state.q || state.sort || filtered);
 
   const grid = !isSupabaseConfigured ? (
     <SetupNotice reason="env" />
@@ -39,11 +38,20 @@ async function Catalog({ searchParams }: { searchParams: PageProps<"/">["searchP
     <div className="space-y-3 rounded-xl border bg-card p-10 text-center">
       <SearchX className="mx-auto size-10 text-primary/40" aria-hidden />
       <p className="font-semibold">
-        {state.q ? `ไม่พบสินค้าที่ตรงกับ “${state.q}”` : "ยังไม่มีสินค้าในหมวดนี้"}
+        {state.q ? `ไม่พบสินค้าที่ตรงกับ “${state.q}”` : filtered ? "ไม่มีสินค้าที่ตรงกับตัวกรอง" : "ยังไม่มีสินค้าในหมวดนี้"}
       </p>
       {browsing && (
-        <Link href={state.q ? catalogHref({ ...state, q: undefined }) : "/"} className="text-sm font-medium text-secondary-foreground underline">
-          {state.q ? "ล้างคำค้นหา" : "ดูสินค้าทั้งหมด"}
+        <Link
+          href={
+            state.q
+              ? catalogHref({ ...state, q: undefined })
+              : filtered
+                ? catalogHref({ kind: state.kind, category: state.category, sort: state.sort })
+                : "/"
+          }
+          className="text-sm font-medium text-secondary-foreground underline"
+        >
+          {state.q ? "ล้างคำค้นหา" : filtered ? "ล้างตัวกรอง" : "ดูสินค้าทั้งหมด"}
         </Link>
       )}
     </div>
@@ -55,7 +63,7 @@ async function Catalog({ searchParams }: { searchParams: PageProps<"/">["searchP
     </div>
   );
 
-  const toolbar = <CatalogToolbar state={state} categories={categories} />;
+  const toolbar = <CatalogToolbar state={state} categories={categories} options={filterOptions(products)} />;
 
   // Browsing (filter, search or sort): just the list. Landing view: hero, list, how-to.
   if (browsing) {
