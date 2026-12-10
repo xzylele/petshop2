@@ -16,6 +16,7 @@ export function OrderActions({
   hasPet,
   tracking,
   isAdmin,
+  paidOut = false,
 }: {
   orderId: string;
   status: OrderStatus;
@@ -24,6 +25,8 @@ export function OrderActions({
   tracking: string | null;
   /** Sellers only ship and complete; the platform cancels and refunds */
   isAdmin: boolean;
+  /** The shop was already paid for this order: no more refunds */
+  paidOut?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -44,7 +47,7 @@ export function OrderActions({
 
   const canShip = (status === "paid" || status === "shipped") && hasSupply;
   const canComplete = status === "paid" || status === "reserved" || status === "shipped";
-  const canRefund = isAdmin && (status === "paid" || status === "reserved");
+  const canRefund = isAdmin && !paidOut && (status === "paid" || status === "reserved" || status === "completed");
 
   if (status === "pending" && !isAdmin) {
     return <p className="text-sm text-muted-foreground">รอลูกค้าชำระเงิน ถ้าไม่ชำระภายใน 30 นาที ระบบจะยกเลิกให้เอง</p>;
@@ -105,11 +108,17 @@ export function OrderActions({
             variant="outline"
             disabled={pending}
             onClick={() =>
-              run(
-                "refunded",
-                "บันทึกการคืนเงินแล้ว สินค้ากลับเข้าสต็อก",
-                "โอนเงินคืนลูกค้าผ่านแอปธนาคารแล้วใช่ไหม? ปุ่มนี้ไม่ได้โอนเงินคืนเอง จะแค่ปิดคำสั่งซื้อและคืนสินค้าเข้าสต็อก",
-              )
+              status === "completed"
+                ? run(
+                    "refunded",
+                    "บันทึกการคืนเงินแล้ว ร้านจะไม่ได้รับยอดนี้",
+                    "โอนเงินคืนลูกค้าผ่านแอปธนาคารแล้วใช่ไหม? ปุ่มนี้ไม่ได้โอนเงินคืนเอง จะแค่ปิดคำสั่งซื้อ ร้านจะไม่ได้รับยอดนี้ และสต็อกไม่เพิ่มคืนอัตโนมัติ (ของอยู่กับลูกค้าแล้ว)",
+                  )
+                : run(
+                    "refunded",
+                    "บันทึกการคืนเงินแล้ว สินค้ากลับเข้าสต็อก",
+                    "โอนเงินคืนลูกค้าผ่านแอปธนาคารแล้วใช่ไหม? ปุ่มนี้ไม่ได้โอนเงินคืนเอง จะแค่ปิดคำสั่งซื้อและคืนสินค้าเข้าสต็อก",
+                  )
             }
           >
             คืนเงินแล้ว (ยกเลิก)

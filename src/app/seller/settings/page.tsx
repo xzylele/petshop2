@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { getCurrentUser } from "@/lib/auth";
 import { SHOP_DOCUMENTS_BUCKET } from "@/lib/images";
 import { createClient } from "@/lib/supabase/server";
-import { LICENSE_STATUS, SHOP_STATUS, type PayoutInput } from "@/lib/validations/shop";
+import { LICENSE_STATUS, SHOP_STATUS, type PayoutInput, type ShopRecord } from "@/lib/validations/shop";
 
 export const metadata: Metadata = { title: "ตั้งค่าร้าน" };
 
@@ -17,7 +17,7 @@ async function Settings({ searchParams }: { searchParams: PageProps<"/seller/set
 
   const supabase = await createClient();
   const [{ data: shop }, { data: payout }] = await Promise.all([
-    supabase.from("shops").select("*").eq("id", user.shop.id).single(),
+    supabase.rpc("my_shop").single<ShopRecord>(),
     supabase.from("shop_payout_accounts").select("bank_name, account_name, account_number").eq("shop_id", user.shop.id).maybeSingle<PayoutInput>(),
   ]);
   if (!shop) return null;

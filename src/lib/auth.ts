@@ -40,11 +40,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       .select("role, full_name")
       .eq("id", sub)
       .maybeSingle<{ role: string; full_name: string | null }>(),
-    supabase
-      .from("shops")
-      .select("*")
-      .eq("owner_id", sub)
-      .maybeSingle<MyShop>(),
+    // Every column of your own shop; others only see its public ones
+    supabase.rpc("my_shop").maybeSingle<MyShop>(),
   ]);
 
   return {

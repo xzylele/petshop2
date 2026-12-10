@@ -8,7 +8,7 @@ import { formatPrice } from "@/lib/format";
 import { SHOP_DOCUMENTS_BUCKET } from "@/lib/images";
 import { formatThaiDate } from "@/lib/orders";
 import { createClient } from "@/lib/supabase/server";
-import { LICENSE_STATUS, SHOP_STATUS } from "@/lib/validations/shop";
+import { LICENSE_STATUS, SHOP_STATUS, type ShopRecord } from "@/lib/validations/shop";
 
 export const metadata: Metadata = { title: "ตรวจร้าน" };
 
@@ -27,7 +27,7 @@ async function ShopDetail({ params }: { params: PageProps<"/admin/shops/[id]">["
 
   const supabase = await createClient();
   const [{ data: shop }, { data: payout }, { count: products }, { data: shopOrders }] = await Promise.all([
-    supabase.from("shops").select("*").eq("id", id).maybeSingle(),
+    supabase.rpc("managed_shops").eq("id", id).maybeSingle<ShopRecord>(),
     supabase.from("shop_payout_accounts").select("bank_name, account_name, account_number").eq("shop_id", id).maybeSingle(),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("shop_id", id),
     supabase.from("orders").select("status").eq("shop_id", id),

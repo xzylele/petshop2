@@ -15,6 +15,28 @@ export const LICENSE_STATUS = {
   rejected: { label: "ใบอนุญาตไม่ผ่าน", variant: "outline" },
 } as const;
 
+/** A full shops row, as my_shop() / managed_shops() return it */
+export type ShopRecord = {
+  id: string;
+  owner_id: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  phone: string | null;
+  province: string | null;
+  shipping_fee_satang: number;
+  status: keyof typeof SHOP_STATUS;
+  review_note: string | null;
+  pet_license_status: keyof typeof LICENSE_STATUS;
+  pet_license_number: string | null;
+  pet_license_path: string | null;
+  pet_license_note: string | null;
+  agreement_version: string | null;
+  agreement_accepted_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export const shopSchema = z.object({
   name: z.string().trim().min(2, "ชื่อร้านสั้นเกินไป").max(100),
   slug: z

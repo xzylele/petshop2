@@ -12,9 +12,24 @@ type Due = {
   id: string;
   shop_id: string;
   amount_due_satang: number;
-  updated_at: string;
+  completed_at: string;
   shops: { name: string } | null;
 };
+
+/** Days after completion before a shop is paid: the window customers have to report a problem. The database enforces it too. */
+const HOLD_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** When an order's money may go to the shop */
+async function releaseTimes(orders: Due[]) {
+  const now = Date.now();
+  return new Map(
+    orders.map((o) => {
+      const at = new Date(o.completed_at).getTime() + HOLD_DAYS * DAY_MS;
+      return [o.id, { at, ready: at <= now }];
+    }),
+  );
+}
 
 type Paid = { id: string; amount_due_satang: number; paid_out_at: string; payout_ref: string | null; shops: { name: string } | null };
 
@@ -24,10 +39,10 @@ async function Payouts() {
   const [{ data: due, error }, { data: paid }] = await Promise.all([
     supabase
       .from("orders")
-      .select("id, shop_id, amount_due_satang, updated_at, shops(name)")
+      .select("id, shop_id, amount_due_satang, completed_at, shops(name)")
       .eq("status", "completed")
       .is("paid_out_at", null)
-      .order("updated_at")
+      .order("completed_at")
       .overrideTypes<Due[], { merge: false }>(),
     supabase
       .from("orders")
@@ -40,11 +55,19 @@ async function Payouts() {
 
   if (error) return <p className="text-destructive">โหลดไม่สำเร็จ: {error.message}</p>;
 
-  const byShop = new Map<string, { name: string; orders: Due[]; total: number }>();
+  const release = await releaseTimes(due);
+  const byShop = new Map<string, { name: string; orders: Due[]; ready: Due[]; readyTotal: number; heldTotal: number; nextRelease: number | null }>();
   for (const o of due) {
-    const entry = byShop.get(o.shop_id) ?? { name: o.shops?.name ?? "ร้านค้า", orders: [], total: 0 };
+    const entry = byShop.get(o.shop_id) ?? { name: o.shops?.name ?? "ร้านค้า", orders: [], ready: [], readyTotal: 0, heldTotal: 0, nextRelease: null };
+    const r = release.get(o.id)!;
     entry.orders.push(o);
-    entry.total += o.amount_due_satang;
+    if (r.ready) {
+      entry.ready.push(o);
+      entry.readyTotal += o.amount_due_satang;
+    } else {
+      entry.heldTotal += o.amount_due_satang;
+      entry.nextRelease = entry.nextRelease === null ? r.at : Math.min(entry.nextRelease, r.at);
+    }
     byShop.set(o.shop_id, entry);
   }
   const shopIds = [...byShop.keys()];
@@ -80,10 +103,15 @@ async function Payouts() {
                     </Link>
                     <p className="text-sm text-muted-foreground">{s.orders.length} คำสั่งซื้อที่เสร็จสิ้นแล้ว</p>
                   </div>
-                  <p className="text-right">
-                    <span className="block text-sm text-muted-foreground">ต้องโอน</span>
-                    <span className="font-heading text-2xl font-bold text-deep">{formatPrice(s.total)}</span>
-                  </p>
+                  <div className="text-right">
+                    <span className="block text-sm text-muted-foreground">พร้อมโอน</span>
+                    <span className="font-heading text-2xl font-bold text-deep">{formatPrice(s.readyTotal)}</span>
+                    {s.heldTotal > 0 && s.nextRelease !== null && (
+                      <span className="block text-sm text-muted-foreground">
+                        รอครบ {HOLD_DAYS} วันอีก {formatPrice(s.heldTotal)} · ก้อนแรกโอนได้ {formatThaiDate(new Date(s.nextRelease).toISOString())}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 {account ? (
                   <p className="rounded-lg bg-secondary p-3 text-sm text-secondary-foreground">
@@ -100,13 +128,17 @@ async function Payouts() {
                         <Link href={`/admin/orders/${o.id}`} className="font-mono hover:underline">
                           {o.id.slice(0, 8).toUpperCase()}
                         </Link>
-                        <span className="text-muted-foreground">{formatThaiDate(o.updated_at)}</span>
+                        <span className="text-muted-foreground">
+                          {release.get(o.id)!.ready ? "พร้อมโอน" : `โอนได้ ${formatThaiDate(new Date(release.get(o.id)!.at).toISOString())}`}
+                        </span>
                         <span className="tabular-nums">{formatPrice(o.amount_due_satang)}</span>
                       </li>
                     ))}
                   </ul>
                 </details>
-                {account && <PayoutButton orderIds={s.orders.map((o) => o.id)} totalSatang={s.total} shopName={s.name} />}
+                {account && s.ready.length > 0 && (
+                  <PayoutButton orderIds={s.ready.map((o) => o.id)} totalSatang={s.readyTotal} shopName={s.name} />
+                )}
               </li>
             );
           })}
@@ -138,7 +170,7 @@ export default function AdminPayoutsPage() {
       <div>
         <h1 className="text-3xl font-bold">โอนเงินให้ร้าน</h1>
         <p className="text-sm text-muted-foreground">
-          ยอดจากคำสั่งซื้อที่ลูกค้าได้รับแล้ว โอนผ่านแอปธนาคารก่อน แล้วค่อยบันทึกเลขอ้างอิงที่นี่
+          ยอดจากคำสั่งซื้อที่เสร็จสิ้นครบ 7 วันแล้ว (ช่วงที่ลูกค้าแจ้งปัญหาได้) โอนผ่านแอปธนาคารก่อน แล้วค่อยบันทึกเลขอ้างอิงที่นี่
         </p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">กำลังโหลด…</p>}>

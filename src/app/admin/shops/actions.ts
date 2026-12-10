@@ -33,8 +33,9 @@ export async function reviewShop(shopId: string, action: ShopReviewAction, note:
   else change.review_note = needsReason ? reason : null;
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("shops").update(change).eq("id", shopId).select("id");
-  if (error || !data?.length) return { ok: false, error: "บันทึกไม่สำเร็จ" };
+  // count, not a returned row: shops' internal columns can't be read back directly
+  const { count, error } = await supabase.from("shops").update(change, { count: "exact" }).eq("id", shopId);
+  if (error || !count) return { ok: false, error: "บันทึกไม่สำเร็จ" };
 
   // Approval, suspension and licenses change which products are listed
   updateTag("products");

@@ -94,6 +94,7 @@ export async function OrderDetail({ id, isAdmin, productBasePath }: { id: string
               hasPet={hasPet}
               tracking={order.tracking_number}
               isAdmin={isAdmin}
+              paidOut={Boolean(order.paid_out_at)}
             />
           </section>
 

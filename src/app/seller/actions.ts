@@ -80,7 +80,7 @@ export async function saveLicense(licenseNumber: string, path: string): Promise<
   if (!path.startsWith(`${shopId}/`)) return { ok: false, error: "ไฟล์ไม่ถูกต้อง" };
 
   const supabase = await createClient();
-  const { data: before } = await supabase.from("shops").select("pet_license_path").eq("id", shopId).single();
+  const { data: before } = await supabase.rpc("my_shop").single<{ pet_license_path: string | null }>();
   const { error } = await supabase
     .from("shops")
     .update({ pet_license_number: number, pet_license_path: path })
