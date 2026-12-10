@@ -13,6 +13,8 @@ export type CheckoutResult = { ok: false; error: string };
 function explain(message: string): string {
   if (message.startsWith("out of stock")) return "สินค้าบางรายการหมดแล้ว กรุณาปรับตะกร้า";
   if (message.includes("product not available")) return "สินค้าบางรายการไม่มีขายแล้ว กรุณาลบออกจากตะกร้า";
+  if (message.includes("option not available")) return "ตัวเลือกสินค้าบางรายการไม่มีแล้ว กรุณาลบออกจากตะกร้าแล้วเลือกใหม่";
+  if (message.startsWith("choose an option")) return "สินค้าบางรายการต้องเลือกตัวเลือกก่อน กรุณาลบออกจากตะกร้าแล้วเลือกใหม่";
   if (message.includes("pet can only be reserved once")) return "จองสัตว์เลี้ยงได้ตัวละ 1 ครั้ง";
   if (message.includes("visit date")) return "กรุณาเลือกวันนัดดูตัว";
   if (message.includes("shipping address")) return "กรุณากรอกที่อยู่จัดส่ง";
@@ -86,7 +88,7 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
 
   // One order per shop, linked by the checkout id; paid with one transfer
   const { data: checkoutId, error: placeError } = await supabase.rpc("place_order", {
-    p_items: data.items.map((i) => ({ product_id: i.productId, quantity: i.quantity })),
+    p_items: data.items.map((i) => ({ product_id: i.productId, variant_id: i.variantId ?? null, quantity: i.quantity })),
     p_address: data.address ?? null,
     p_visit_date: data.visitDate ?? null,
     p_payment_method: "promptpay",

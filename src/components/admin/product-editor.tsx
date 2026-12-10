@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ImageManager, type ProductImage } from "@/components/admin/image-manager";
 import { getCategoryOptions } from "@/components/admin/product-data";
 import { ProductForm } from "@/components/admin/product-form";
+import { VariantManager, type Variant } from "@/components/admin/variant-manager";
 import { createClient } from "@/lib/supabase/server";
 import type { ProductInput } from "@/lib/validations/product";
 
@@ -32,6 +33,7 @@ type Row = {
     health_notes: string | null;
   } | null;
   product_images: ProductImage[];
+  product_variants: Variant[];
 };
 
 const toBaht = (satang: number | null) => (satang == null ? undefined : satang / 100);
@@ -44,7 +46,7 @@ export async function ProductEditor({ id, basePath }: { id: string; basePath: st
   const [{ data: product }, categories] = await Promise.all([
     supabase
       .from("products")
-      .select("*, shops(name, pet_license_status), pet_details(*), product_images(id, storage_path, alt, sort_order)")
+      .select("*, shops(name, pet_license_status), pet_details(*), product_images(id, storage_path, alt, sort_order), product_variants(id, name, price_satang, stock, sort_order)")
       .eq("id", id)
       .maybeSingle<Row>(),
     getCategoryOptions(),
@@ -94,12 +96,16 @@ export async function ProductEditor({ id, basePath }: { id: string; basePath: st
       </div>
       <ImageManager productId={product.id} productName={product.name} images={product.product_images} />
       <ProductForm
+        // Options change the price/stock in the database: reload the form when they do
+        key={`${product.price_satang}:${product.stock}:${product.product_variants.length > 0}`}
         productId={product.id}
         defaultValues={defaults}
         categories={categories}
         basePath={basePath}
         canSellPets={product.shops?.pet_license_status === "approved"}
+        hasVariants={product.product_variants.length > 0}
       />
+      {product.kind === "supply" && <VariantManager productId={product.id} variants={product.product_variants} />}
     </>
   );
 }

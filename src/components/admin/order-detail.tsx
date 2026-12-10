@@ -30,6 +30,7 @@ type Order = {
   order_items: {
     id: string;
     product_name: string;
+    variant_name: string | null;
     quantity: number;
     unit_price_satang: number;
     charge_satang: number;
@@ -55,7 +56,7 @@ export async function OrderDetail({ id, isAdmin, productBasePath }: { id: string
   const supabase = await createClient();
   const { data: order } = await supabase
     .from("orders")
-    .select("*, shops(name, slug, phone), order_items(id, product_name, quantity, unit_price_satang, charge_satang, is_deposit, kind, product_id)")
+    .select("*, shops(name, slug, phone), order_items(id, product_name, variant_name, quantity, unit_price_satang, charge_satang, is_deposit, kind, product_id)")
     .eq("id", id)
     .maybeSingle<Order>();
   if (!order) notFound();
@@ -111,6 +112,7 @@ export async function OrderDetail({ id, isAdmin, productBasePath }: { id: string
                     ) : (
                       item.product_name
                     )}
+                    {item.variant_name && <span className="text-secondary-foreground"> ({item.variant_name})</span>}
                     <span className="text-muted-foreground">
                       {item.is_deposit
                         ? ` · มัดจำ (ราคาเต็ม ${formatPrice(item.unit_price_satang)})`

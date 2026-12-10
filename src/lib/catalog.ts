@@ -27,9 +27,17 @@ export type Product = {
   } | null;
   /** Sorted: the first is the cover photo. */
   product_images: { storage_path: string; alt: string | null; sort_order: number }[];
+  /** Options (size, flavour…) of a supply, in the shop's order. Empty = no options. */
+  product_variants: ProductVariant[];
   rating_avg: number | null;
   review_count: number;
 };
+
+export type ProductVariant = { id: string; name: string; price_satang: number; stock: number; sort_order: number };
+
+/** The product's price, or "from" the cheapest when its options differ in price. */
+export const hasPriceRange = (p: Pick<Product, "product_variants">) =>
+  new Set(p.product_variants.map((v) => v.price_satang)).size > 1;
 
 type RawProduct = Omit<Product, "rating_avg" | "review_count"> & {
   reviews?: { rating: number }[] | null;
@@ -45,6 +53,7 @@ function normalizeProduct(raw: RawProduct): Product {
   return {
     ...rest,
     product_images: [...(rest.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
+    product_variants: [...(rest.product_variants ?? [])].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
     rating_avg,
     review_count: count,
   };
@@ -64,6 +73,7 @@ const PRODUCT_FIELDS = `
   shops ( id, name, slug, shipping_fee_satang, province ),
   pet_details ( species, breed, sex, birth_date, vaccinated, has_pedigree ),
   product_images ( storage_path, alt, sort_order ),
+  product_variants ( id, name, price_satang, stock, sort_order ),
   reviews ( rating )
 `;
 

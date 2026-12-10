@@ -24,6 +24,7 @@ export const checkoutSchema = z.object({
     .array(
       z.object({
         productId: z.guid("รหัสสินค้าไม่ถูกต้อง"),
+        variantId: z.guid("ตัวเลือกสินค้าไม่ถูกต้อง").nullable().optional(),
         quantity: z.int().min(1).max(99),
       }),
     )

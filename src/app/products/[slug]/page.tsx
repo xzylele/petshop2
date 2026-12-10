@@ -5,11 +5,11 @@ import { Suspense } from "react";
 import { Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { StockAlert } from "@/components/notifications/stock-alert";
-import { AddToCart } from "@/components/shop/add-to-cart";
+import { ProductPurchase } from "@/components/shop/product-purchase";
 import { ProductGallery } from "@/components/shop/product-gallery";
 import { ProductReviews } from "@/components/shop/product-reviews";
 import { StarRating } from "@/components/shop/star-rating";
-import { getProductBySlug } from "@/lib/catalog";
+import { getProductBySlug, hasPriceRange } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
 
 const SEX: Record<string, string> = { male: "เพศผู้", female: "เพศเมีย", unknown: "ไม่ระบุ" };
@@ -57,7 +57,10 @@ async function ProductDetail({ params }: { params: PageProps<"/products/[slug]">
             </a>
           </div>
           <div className="flex flex-wrap items-baseline gap-3">
-            <p className="font-heading text-3xl font-bold text-deep">{formatPrice(product.price_satang)}</p>
+            <p className="font-heading text-3xl font-bold text-deep">
+              {hasPriceRange(product) && <span className="text-xl font-semibold">เริ่ม </span>}
+              {formatPrice(product.price_satang)}
+            </p>
             {product.compare_at_satang != null && product.compare_at_satang > product.price_satang && (
               <p className="text-lg text-muted-foreground line-through">
                 {formatPrice(product.compare_at_satang)}
@@ -98,7 +101,8 @@ async function ProductDetail({ params }: { params: PageProps<"/products/[slug]">
             </dl>
           )}
 
-          <AddToCart
+          <ProductPurchase
+            variants={product.product_variants}
             item={{
               productId: product.id,
               slug: product.slug,

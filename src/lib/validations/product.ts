@@ -56,3 +56,12 @@ export const productSchema = z
 export type ProductInput = z.infer<typeof productSchema>;
 
 export const toSatang = (bahtAmount: number) => Math.round(bahtAmount * 100);
+
+/** One option of a supply, e.g. "1 kg" or "Salmon". Price and stock are its own. */
+export const variantSchema = z.object({
+  name: z.string().trim().min(1, "กรอกชื่อตัวเลือก").max(60, "ไม่เกิน 60 ตัวอักษร"),
+  price: baht,
+  stock: z.int({ error: "กรอกจำนวนเต็ม" }).min(0, "ต้องไม่ติดลบ").max(100_000),
+});
+
+export type VariantInput = z.infer<typeof variantSchema>;

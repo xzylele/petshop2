@@ -23,7 +23,7 @@ type Row = {
   visit_date: string | null;
   shipping_address: { recipient_name?: string } | null;
   shops: { name: string } | null;
-  order_items: { product_name: string; quantity: number }[];
+  order_items: { product_name: string; variant_name: string | null; quantity: number }[];
 };
 
 /** Orders of one shop (seller), or of every shop with a shop column (admin). */
@@ -33,7 +33,7 @@ export async function OrderTable({ status, shopId, basePath }: { status?: string
   const supabase = await createClient();
   let query = supabase
     .from("orders")
-    .select("id, status, created_at, amount_due_satang, visit_date, shipping_address, shops(name), order_items(product_name, quantity)")
+    .select("id, status, created_at, amount_due_satang, visit_date, shipping_address, shops(name), order_items(product_name, variant_name, quantity)")
     .order("created_at", { ascending: filter.key === "todo" })
     .limit(100);
   if (filter.statuses) query = query.in("status", [...filter.statuses]);
@@ -88,7 +88,10 @@ export async function OrderTable({ status, shopId, basePath }: { status?: string
             </thead>
             <tbody className="divide-y">
               {orders.map((o) => {
-                const items = o.order_items.map((i) => (i.quantity > 1 ? `${i.product_name} ×${i.quantity}` : i.product_name));
+                const items = o.order_items.map((i) => {
+                  const name = i.variant_name ? `${i.product_name} (${i.variant_name})` : i.product_name;
+                  return i.quantity > 1 ? `${name} ×${i.quantity}` : name;
+                });
                 return (
                   <tr key={o.id}>
                     <td className="p-3">

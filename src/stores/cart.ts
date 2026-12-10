@@ -5,6 +5,9 @@ import { persist } from "zustand/middleware";
 
 export type CartItem = {
   productId: string;
+  /** Chosen option (size, flavour…); null for products without options. */
+  variantId: string | null;
+  variantName: string | null;
   slug: string;
   name: string;
   kind: "pet" | "supply";
@@ -22,10 +25,13 @@ export type CartItem = {
 type CartState = {
   items: CartItem[];
   add: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
-  setQuantity: (productId: string, quantity: number) => void;
-  remove: (productId: string) => void;
+  setQuantity: (key: string, quantity: number) => void;
+  remove: (key: string) => void;
   clear: () => void;
 };
+
+/** One cart line per product + option. */
+export const cartKey = (i: Pick<CartItem, "productId" | "variantId">) => `${i.productId}:${i.variantId ?? ""}`;
 
 /**
  * Guest cart kept in localStorage. When checkout is built, sync it to the
@@ -37,11 +43,12 @@ export const useCart = create<CartState>()(
       items: [],
       add: (item, quantity = 1) =>
         set((state) => {
-          const existing = state.items.find((i) => i.productId === item.productId);
+          const key = cartKey(item);
+          const existing = state.items.find((i) => cartKey(i) === key);
           if (existing) {
             return {
               items: state.items.map((i) =>
-                i.productId === item.productId
+                cartKey(i) === key
                   ? { ...i, quantity: Math.min(i.quantity + quantity, i.maxQuantity) }
                   : i,
               ),
@@ -51,25 +58,35 @@ export const useCart = create<CartState>()(
             items: [...state.items, { ...item, quantity: Math.min(quantity, item.maxQuantity) }],
           };
         }),
-      setQuantity: (productId, quantity) =>
+      setQuantity: (key, quantity) =>
         set((state) => ({
           items: state.items
             .map((i) =>
-              i.productId === productId
+              cartKey(i) === key
                 ? { ...i, quantity: Math.min(Math.max(quantity, 0), i.maxQuantity) }
                 : i,
             )
             .filter((i) => i.quantity > 0),
         })),
-      remove: (productId) =>
-        set((state) => ({ items: state.items.filter((i) => i.productId !== productId) })),
+      remove: (key) =>
+        set((state) => ({ items: state.items.filter((i) => cartKey(i) !== key) })),
       clear: () => set({ items: [] }),
     }),
     {
       name: "petshop-cart",
-      version: 2,
-      // Older items had no kind/deposit (v0) or shop (v1): drop them rather than guess
-      migrate: () => ({ items: [] }),
+      version: 3,
+      // v2 carts had no options: their lines are products without one.
+      // Older items had no kind/deposit (v0) or shop (v1): drop them rather than guess.
+      migrate: (persisted, version) =>
+        version === 2
+          ? {
+              items: ((persisted as { items?: CartItem[] })?.items ?? []).map((i) => ({
+                ...i,
+                variantId: null,
+                variantName: null,
+              })),
+            }
+          : { items: [] },
     },
   ),
 );

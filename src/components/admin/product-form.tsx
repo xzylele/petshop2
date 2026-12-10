@@ -30,6 +30,7 @@ export function ProductForm({
   basePath,
   canSellPets,
   shops,
+  hasVariants = false,
 }: {
   productId: string | null;
   defaultValues: Partial<ProductInput>;
@@ -40,6 +41,8 @@ export function ProductForm({
   canSellPets: boolean;
   /** Admin creating a product: pick which shop it belongs to */
   shops?: ShopOption[];
+  /** Price and stock come from the product's options (the database works them out) */
+  hasVariants?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -96,7 +99,7 @@ export function ProductForm({
                 <input
                   type="radio"
                   value={k}
-                  disabled={k === "pet" && !petsAllowed && kind !== "pet"}
+                  disabled={k === "pet" && ((!petsAllowed && kind !== "pet") || hasVariants)}
                   {...register("kind")}
                   className="size-4 accent-primary"
                 />
@@ -167,9 +170,11 @@ export function ProductForm({
             max={kind === "pet" ? 1 : undefined}
             step={1}
             inputMode="numeric"
+            readOnly={hasVariants}
             aria-invalid={!!err("stock")}
             {...register("stock", { setValueAs: numberOrUndefined })}
           />,
+          hasVariants ? "รวมจากทุกตัวเลือก แก้ที่ส่วน \"ตัวเลือกสินค้า\" ด้านล่าง" : undefined,
         )}
         <div className="sm:col-span-2">
           {field(
@@ -185,7 +190,8 @@ export function ProductForm({
         {field(
           "price",
           "ราคาขาย",
-          <Input id="price" type="number" min={0} step="0.01" inputMode="decimal" aria-invalid={!!err("price")} {...register("price", { setValueAs: numberOrUndefined })} />,
+          <Input id="price" type="number" min={0} step="0.01" inputMode="decimal" readOnly={hasVariants} aria-invalid={!!err("price")} {...register("price", { setValueAs: numberOrUndefined })} />,
+          hasVariants ? "ราคาต่ำสุดของตัวเลือก แก้ที่ส่วน \"ตัวเลือกสินค้า\"" : undefined,
         )}
         {field(
           "compare_at",

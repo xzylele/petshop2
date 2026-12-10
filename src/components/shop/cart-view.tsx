@@ -6,7 +6,7 @@ import { Minus, Plus, Store, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatPrice } from "@/lib/format";
-import { amountDueNow, cartShipping, cartSubtotal, groupByShop, useCart } from "@/stores/cart";
+import { amountDueNow, cartKey, cartShipping, cartSubtotal, groupByShop, useCart } from "@/stores/cart";
 
 const subscribe = () => () => {};
 
@@ -45,11 +45,12 @@ export function CartView() {
               </h2>
               <ul className="divide-y">
                 {group.items.map((item) => (
-                  <li key={item.productId} className="flex items-center gap-4 p-4">
+                  <li key={cartKey(item)} className="flex items-center gap-4 p-4">
                     <div className="flex-1">
                       <Link href={`/products/${item.slug}`} className="font-medium hover:underline">
                         {item.name}
                       </Link>
+                      {item.variantName && <p className="text-sm text-secondary-foreground">ตัวเลือก: {item.variantName}</p>}
                       <p className="text-sm text-muted-foreground">{formatPrice(item.priceSatang)}</p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -57,7 +58,7 @@ export function CartView() {
                         variant="outline"
                         size="icon-sm"
                         aria-label="ลดจำนวน"
-                        onClick={() => setQuantity(item.productId, item.quantity - 1)}
+                        onClick={() => setQuantity(cartKey(item), item.quantity - 1)}
                       >
                         <Minus />
                       </Button>
@@ -67,7 +68,7 @@ export function CartView() {
                         size="icon-sm"
                         aria-label="เพิ่มจำนวน"
                         disabled={item.quantity >= item.maxQuantity}
-                        onClick={() => setQuantity(item.productId, item.quantity + 1)}
+                        onClick={() => setQuantity(cartKey(item), item.quantity + 1)}
                       >
                         <Plus />
                       </Button>
@@ -76,7 +77,7 @@ export function CartView() {
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`ลบ ${item.name}`}
-                      onClick={() => remove(item.productId)}
+                      onClick={() => remove(cartKey(item))}
                     >
                       <Trash2 />
                     </Button>

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Package, PawPrint, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { Product } from "@/lib/catalog";
+import { hasPriceRange, type Product } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
 import { productImageUrl } from "@/lib/images";
 
@@ -59,7 +59,10 @@ export function ProductCard({ product }: { product: Product }) {
           )}
         </div>
         <p className="mt-auto flex items-baseline gap-2">
-          <span className="text-lg font-semibold text-deep">{formatPrice(product.price_satang)}</span>
+          <span className="text-lg font-semibold text-deep">
+            {hasPriceRange(product) && <span className="text-sm font-normal text-muted-foreground">เริ่ม </span>}
+            {formatPrice(product.price_satang)}
+          </span>
           {discount > 0 && (
             <span className="text-sm text-muted-foreground line-through">
               {formatPrice(product.compare_at_satang!)}

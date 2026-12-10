@@ -19,7 +19,7 @@ import {
   thaiPhone,
   type AddressInput,
 } from "@/lib/validations/checkout";
-import { amountDueNow, cartShipping, cartSubtotal, groupByShop, useCart } from "@/stores/cart";
+import { amountDueNow, cartKey, cartShipping, cartSubtotal, groupByShop, useCart } from "@/stores/cart";
 
 const subscribe = () => () => {};
 
@@ -115,7 +115,7 @@ export function CheckoutForm({
     startTransition(async () => {
       // Only ids and quantities go to the server; it looks up prices itself
       const result = await startCheckout({
-        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+        items: items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })),
         hasPet,
         hasSupply,
         visitDate,
@@ -346,9 +346,9 @@ export function CheckoutForm({
         <h2 className="text-2xl font-bold">สรุปคำสั่งซื้อ</h2>
         <ul className="space-y-2 text-sm">
           {supplies.map((s) => (
-            <li key={s.productId} className="flex justify-between gap-3">
+            <li key={cartKey(s)} className="flex justify-between gap-3">
               <span className="text-muted-foreground">
-                {s.name} × {s.quantity}
+                {s.name}{s.variantName ? ` (${s.variantName})` : ""} × {s.quantity}
               </span>
               <span>{formatPrice(s.priceSatang * s.quantity)}</span>
             </li>
