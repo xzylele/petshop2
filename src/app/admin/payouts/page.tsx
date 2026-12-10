@@ -1,0 +1,149 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { PayoutButton } from "@/components/admin/payout-button";
+import { formatPrice } from "@/lib/format";
+import { formatThaiDate } from "@/lib/orders";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "โอนเงินให้ร้าน" };
+
+type Due = {
+  id: string;
+  shop_id: string;
+  amount_due_satang: number;
+  updated_at: string;
+  shops: { name: string } | null;
+};
+
+type Paid = { id: string; amount_due_satang: number; paid_out_at: string; payout_ref: string | null; shops: { name: string } | null };
+
+async function Payouts() {
+  const supabase = await createClient();
+  // What the platform collected for orders the customer has received
+  const [{ data: due, error }, { data: paid }] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id, shop_id, amount_due_satang, updated_at, shops(name)")
+      .eq("status", "completed")
+      .is("paid_out_at", null)
+      .order("updated_at")
+      .overrideTypes<Due[], { merge: false }>(),
+    supabase
+      .from("orders")
+      .select("id, amount_due_satang, paid_out_at, payout_ref, shops(name)")
+      .not("paid_out_at", "is", null)
+      .order("paid_out_at", { ascending: false })
+      .limit(100)
+      .overrideTypes<Paid[], { merge: false }>(),
+  ]);
+
+  if (error) return <p className="text-destructive">โหลดไม่สำเร็จ: {error.message}</p>;
+
+  const byShop = new Map<string, { name: string; orders: Due[]; total: number }>();
+  for (const o of due) {
+    const entry = byShop.get(o.shop_id) ?? { name: o.shops?.name ?? "ร้านค้า", orders: [], total: 0 };
+    entry.orders.push(o);
+    entry.total += o.amount_due_satang;
+    byShop.set(o.shop_id, entry);
+  }
+  const shopIds = [...byShop.keys()];
+  const { data: accounts } = shopIds.length
+    ? await supabase.from("shop_payout_accounts").select("shop_id, bank_name, account_name, account_number").in("shop_id", shopIds)
+    : { data: [] };
+  const accountOf = new Map((accounts ?? []).map((a) => [a.shop_id as string, a]));
+
+  // Group history by transfer reference
+  const history = new Map<string, { shop: string; at: string; total: number; count: number }>();
+  for (const p of paid ?? []) {
+    const key = `${p.shops?.name}|${p.payout_ref}`;
+    const h = history.get(key) ?? { shop: p.shops?.name ?? "ร้านค้า", at: p.paid_out_at, total: 0, count: 0 };
+    h.total += p.amount_due_satang;
+    h.count += 1;
+    history.set(key, h);
+  }
+
+  return (
+    <>
+      {byShop.size === 0 ? (
+        <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground">ไม่มียอดค้างโอน</p>
+      ) : (
+        <ul className="space-y-4">
+          {[...byShop.entries()].map(([shopId, s]) => {
+            const account = accountOf.get(shopId);
+            return (
+              <li key={shopId} className="space-y-4 rounded-xl border bg-card p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <Link href={`/admin/shops/${shopId}`} className="text-lg font-bold hover:underline">
+                      {s.name}
+                    </Link>
+                    <p className="text-sm text-muted-foreground">{s.orders.length} คำสั่งซื้อที่เสร็จสิ้นแล้ว</p>
+                  </div>
+                  <p className="text-right">
+                    <span className="block text-sm text-muted-foreground">ต้องโอน</span>
+                    <span className="font-heading text-2xl font-bold text-deep">{formatPrice(s.total)}</span>
+                  </p>
+                </div>
+                {account ? (
+                  <p className="rounded-lg bg-secondary p-3 text-sm text-secondary-foreground">
+                    {account.bank_name} · {account.account_name} · <span className="font-mono">{account.account_number}</span>
+                  </p>
+                ) : (
+                  <p className="rounded-lg bg-gold p-3 text-sm text-gold-foreground">ร้านยังไม่ได้ใส่บัญชีรับเงิน ติดต่อร้านก่อนโอน</p>
+                )}
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-muted-foreground">ดูรายการคำสั่งซื้อ</summary>
+                  <ul className="mt-2 divide-y">
+                    {s.orders.map((o) => (
+                      <li key={o.id} className="flex justify-between py-1.5">
+                        <Link href={`/admin/orders/${o.id}`} className="font-mono hover:underline">
+                          {o.id.slice(0, 8).toUpperCase()}
+                        </Link>
+                        <span className="text-muted-foreground">{formatThaiDate(o.updated_at)}</span>
+                        <span className="tabular-nums">{formatPrice(o.amount_due_satang)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+                {account && <PayoutButton orderIds={s.orders.map((o) => o.id)} totalSatang={s.total} shopName={s.name} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {history.size > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold">โอนล่าสุด</h2>
+          <ul className="divide-y rounded-xl border bg-card text-sm">
+            {[...history.entries()].map(([key, h]) => (
+              <li key={key} className="flex flex-wrap justify-between gap-3 p-3">
+                <span className="font-medium">{h.shop}</span>
+                <span className="font-mono text-muted-foreground">{key.split("|")[1]}</span>
+                <span className="text-muted-foreground">{formatThaiDate(h.at)} · {h.count} รายการ</span>
+                <span className="tabular-nums">{formatPrice(h.total)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+export default function AdminPayoutsPage() {
+  return (
+    <>
+      <div>
+        <h1 className="text-3xl font-bold">โอนเงินให้ร้าน</h1>
+        <p className="text-sm text-muted-foreground">
+          ยอดจากคำสั่งซื้อที่ลูกค้าได้รับแล้ว โอนผ่านแอปธนาคารก่อน แล้วค่อยบันทึกเลขอ้างอิงที่นี่
+        </p>
+      </div>
+      <Suspense fallback={<p className="text-muted-foreground">กำลังโหลด…</p>}>
+        <Payouts />
+      </Suspense>
+    </>
+  );
+}

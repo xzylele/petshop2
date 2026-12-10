@@ -1,69 +1,97 @@
-import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { SearchX } from "lucide-react";
+import { CatalogToolbar, catalogHref } from "@/components/shop/catalog-toolbar";
+import { HomeHero, HowToReserve } from "@/components/shop/home-hero";
+import { ProductCard } from "@/components/shop/product-card";
+import { SetupNotice } from "@/components/shop/setup-notice";
+import { SORTS, filterProducts, getCategories, getProducts, type ProductKind, type SortKey } from "@/lib/catalog";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+const TITLES: Record<ProductKind, string> = {
+  pet: "สัตว์เลี้ยง",
+  supply: "อาหารและอุปกรณ์",
+};
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
+
+async function Catalog({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  const params = await searchParams;
+  const kindParam = one(params.kind);
+  const sortParam = one(params.sort);
+  const state = {
+    kind: kindParam === "pet" || kindParam === "supply" ? (kindParam as ProductKind) : undefined,
+    category: one(params.category),
+    q: one(params.q)?.slice(0, 100),
+    sort: sortParam && sortParam in SORTS ? (sortParam as SortKey) : undefined,
+  };
+
+  const [{ products, schemaMissing }, categories] = await Promise.all([getProducts(state.kind), getCategories()]);
+  const list = filterProducts(products, state);
+  const category = categories.find((c) => c.slug === state.category);
+  const browsing = Boolean(state.kind || state.category || state.q || state.sort);
+
+  const grid = !isSupabaseConfigured ? (
+    <SetupNotice reason="env" />
+  ) : schemaMissing ? (
+    <SetupNotice reason="migrations" />
+  ) : list.length === 0 ? (
+    <div className="space-y-3 rounded-xl border bg-card p-10 text-center">
+      <SearchX className="mx-auto size-10 text-primary/40" aria-hidden />
+      <p className="font-semibold">
+        {state.q ? `ไม่พบสินค้าที่ตรงกับ “${state.q}”` : "ยังไม่มีสินค้าในหมวดนี้"}
+      </p>
+      {browsing && (
+        <Link href={state.q ? catalogHref({ ...state, q: undefined }) : "/"} className="text-sm font-medium text-secondary-foreground underline">
+          {state.q ? "ล้างคำค้นหา" : "ดูสินค้าทั้งหมด"}
+        </Link>
+      )}
     </div>
+  ) : (
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+      {list.map((p) => (
+        <ProductCard key={p.id} product={p} />
+      ))}
+    </div>
+  );
+
+  const toolbar = <CatalogToolbar state={state} categories={categories} />;
+
+  // Browsing (filter, search or sort): just the list. Landing view: hero, list, how-to.
+  if (browsing) {
+    const title = category?.name ?? (state.kind ? TITLES[state.kind] : state.q ? "ผลการค้นหา" : "สินค้าทั้งหมด");
+    return (
+      <>
+        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="text-4xl font-bold">{title}</h1>
+          {isSupabaseConfigured && !schemaMissing && (
+            <p className="text-sm text-muted-foreground">
+              {state.q && `ค้นหา “${state.q}” · `}
+              {list.length} รายการ
+            </p>
+          )}
+        </div>
+        {toolbar}
+        {grid}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <HomeHero />
+      <h2 className="mb-6 text-3xl font-bold">สินค้าทั้งหมด</h2>
+      {toolbar}
+      {grid}
+      <HowToReserve />
+    </>
+  );
+}
+
+export default function HomePage(props: PageProps<"/">) {
+  return (
+    <Suspense fallback={<p className="text-muted-foreground">กำลังโหลดสินค้า…</p>}>
+      <Catalog searchParams={props.searchParams} />
+    </Suspense>
   );
 }
