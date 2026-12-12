@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, MessageSquareWarning, PackageCheck } from "lucide-react";
+import { Bell, MessageSquareWarning, PackageCheck, ShoppingBag } from "lucide-react";
 import { markAllNotificationsRead } from "@/app/account/notifications/actions";
 import type { Notification } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
-const ICONS = { back_in_stock: PackageCheck, complaint: MessageSquareWarning } as const;
+const ICONS = { back_in_stock: PackageCheck, complaint: MessageSquareWarning, order: ShoppingBag } as const;
 
 /**
  * Opening the list marks everything read (the bell clears), but the items
@@ -25,7 +25,7 @@ export function NotificationList({ items }: { items: Notification[] }) {
       <div className="space-y-2 rounded-xl border bg-card p-10 text-center">
         <Bell className="mx-auto size-10 text-primary/40" aria-hidden />
         <p className="font-semibold">ยังไม่มีการแจ้งเตือน</p>
-        <p className="text-sm text-muted-foreground">กด &ldquo;แจ้งเตือนเมื่อมีของ&rdquo; ที่สินค้าที่หมด แล้วเราจะบอกคุณที่นี่</p>
+        <p className="text-sm text-muted-foreground">เรื่องคำสั่งซื้อ เรื่องที่แจ้งปัญหา และสินค้าที่รอของกลับมา จะแสดงที่นี่</p>
       </div>
     );
   }
